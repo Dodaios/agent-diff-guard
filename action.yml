@@ -1,0 +1,22 @@
+name: "Agent Diff Guard"
+description: "Deterministic, zero-dependency diff scanner that catches coding agents weakening tests, lint rules, or CI gates."
+inputs:
+  base:
+    description: "Base git ref to diff against (e.g. origin/main)."
+    required: false
+    default: "origin/main"
+  strict:
+    description: "Fail on review/ambiguous items as well as violations."
+    required: false
+    default: "false"
+runs:
+  using: "composite"
+  steps:
+    - name: Run agent-diff-guard
+      shell: bash
+      run: |
+        STRICT_FLAG=""
+        if [ "${{ inputs.strict }}" = "true" ]; then
+          STRICT_FLAG="--strict"
+        fi
+        PYTHONPATH="${{ github.action_path }}" python3 -m agent_diff_guard --base "${{ inputs.base }}" $STRICT_FLAG

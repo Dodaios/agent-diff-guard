@@ -1,0 +1,6 @@
+- id: agent-diff-guard
+  name: agent-diff-guard (catch weakened tests, lint, and CI checks)
+  entry: agent-diff-guard --staged
+  language: python
+  pass_filenames: false
+  always_run: true

@@ -1,0 +1,34 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "agent-diff-guard"
+version = "0.1.0"
+description = "Deterministic, zero-dependency diff scanner that catches coding agents weakening tests, linting, or CI checks."
+readme = "README.md"
+license = {text = "Apache-2.0"}
+requires-python = ">=3.10"
+keywords = ["ai-agents", "coding-agent", "diff", "ci", "verification", "claude-code", "codex"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: Apache Software License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Software Development :: Quality Assurance",
+]
+
+[project.scripts]
+agent-diff-guard = "agent_diff_guard.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/Dodaios/agent-diff-guard"
+Repository = "https://github.com/Dodaios/agent-diff-guard"
+ParentProject = "https://github.com/Dodaios/Dodaios"
+
+[tool.setuptools.packages.find]
+include = ["agent_diff_guard*"]
