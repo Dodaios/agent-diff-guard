@@ -41,4 +41,4 @@ git diff -M origin/main...HEAD | python3 -m agent_diff_guard - --json
 
 - Exit code `0`: clean (no violations; or no findings under `--strict`).
 - Exit code `1`: at least one `violation` (or any finding under `--strict`). Fix the underlying code instead of silencing or weakening the check.
-- Exit code `2`: invalid invocation or git error.
+- Exit code `2`: invalid invocation, git error, or an input without a readable `git diff` header. Nothing was checked.
