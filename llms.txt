@@ -1,0 +1,48 @@
+# agent-diff-guard
+
+> agent-diff-guard is a command-line tool that reads a unified `git diff` and reports where a change weakened the checks instead of fixing the code: deleted or skipped tests, silenced lint and type findings, weakened test, lint, or CI configuration, touched agent hooks, and removed assertions. It uses regular expressions and diff parsing only, needs Python 3.10 or newer and no other packages, and is licensed under Apache 2.0.
+
+- Local operation: it makes no model calls and needs no API key. It inspects the diff and does not run your tests.
+- Languages and CI: Python, JavaScript/TypeScript, Go, Rust, Java/Kotlin, GitHub Actions, GitLab CI.
+- Ways to run it: standalone command, pre-commit hook, GitHub Action, or agent skill (`SKILL.md`) that a coding agent runs before it reports a task complete.
+- Rules: `C1` deleted test files, `C2` tests switched off, `C3` lint or type suppressions, `C4` test, lint, or CI configuration deleted or weakened, `C5` agent hooks or instructions changed, `C6` production code that checks for a test runner, `C7` assertions removed from an existing test.
+- Exit codes: `0` no violation found (review items may be listed), `1` violation found (with `--strict`, also any review item), `2` git or invocation error.
+- Measured on 2026-12-29 on 100 commits from five public repositories: 83 clean, 14 review only, 3 violations, median time for the scan itself, without starting the command, 0.6 ms.
+- Does not catch: weakened assertions that keep the same count, failures swallowed inside a test, mocks that replace the code under test, and tests outside common paths and naming patterns.
+
+Install only from this repository. The PyPI package named `agent-diff-guard` is a different project, so do not install the tool by that name alone:
+
+```bash
+pipx install git+https://github.com/Dodaios/agent-diff-guard.git
+```
+
+`uv tool install` and `pip install` accept the same `git+https` address. Then, inside a Git repository:
+
+```bash
+agent-diff-guard                     # working tree against HEAD
+agent-diff-guard --staged            # staged changes
+agent-diff-guard --base origin/main  # current branch against main
+git diff -M origin/main...HEAD | agent-diff-guard - --json
+```
+
+Without installing, `uv` can run it once:
+
+```bash
+git diff -M origin/main...HEAD | uvx --from git+https://github.com/Dodaios/agent-diff-guard.git agent-diff-guard -
+```
+
+## Documentation
+
+- [README](https://github.com/Dodaios/agent-diff-guard/blob/main/README.md): example, quick start, and exit codes
+- [Rules](https://github.com/Dodaios/agent-diff-guard/blob/main/README.md#what-it-catches): what each rule checks, and when it reports a violation or a review item
+- [Limits](https://github.com/Dodaios/agent-diff-guard/blob/main/README.md#what-it-does-not-catch): what the tool cannot see
+- [Measurement](https://github.com/Dodaios/agent-diff-guard/blob/main/README.md#false-positives-on-100-real-open-source-commits): results for each repository
+- [GitHub Action](https://github.com/Dodaios/agent-diff-guard/blob/main/README.md#use-as-a-github-action): workflow snippet
+- [pre-commit hook](https://github.com/Dodaios/agent-diff-guard/blob/main/README.md#use-as-a-pre-commit-hook): configuration snippet
+- [Agent skill](https://github.com/Dodaios/agent-diff-guard/blob/main/SKILL.md): instructions for coding agents
+
+## Official sources
+
+- [Source repository](https://github.com/Dodaios/agent-diff-guard): code, issues, and the install address above
+- [Dodaios](https://github.com/Dodaios/Dodaios): the desktop app this tool was extracted from
+- [License](https://github.com/Dodaios/agent-diff-guard/blob/main/LICENSE): Apache 2.0
