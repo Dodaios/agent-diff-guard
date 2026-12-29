@@ -57,7 +57,7 @@ agent-diff-guard --base origin/main
 git diff -M origin/main...HEAD | python3 -m agent_diff_guard - --json
 ```
 
-Exit codes: `0` clean (or review-only items without `--strict`), `1` violation found (or any review item with `--strict`), `2` git or invocation error.
+Exit codes: `0` clean (or review-only items without `--strict`), `1` violation found (or any review item with `--strict`), `2` git or invocation error, or an input without a readable `git diff` header.
 
 ## What it catches
 

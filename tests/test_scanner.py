@@ -163,6 +163,38 @@ class ScannerTests(unittest.TestCase):
         payload = [f.to_dict() for f in scan(bad_diff)]
         self.assertEqual(json.loads(json.dumps(payload))[0]["rule"], "C3")
 
+    def test_git_settings_do_not_hide_findings(self) -> None:
+        self.diff_of({"tests/test_calc.py": TEST, "app/calc.py": CODE}, {})
+        repo = next(path.parent for path in self.tmp.glob("*/.git"))
+        _git(repo, "reset", "-q", "--hard")
+        skipped = "import pytest\n\n@pytest.mark.skip\n" + TEST
+        (repo / "tests/test_calc.py").write_text(skipped, encoding="utf-8")
+        (repo / ".git/info").mkdir(exist_ok=True)
+        (repo / ".git/info/attributes").write_text("*.py diff=py\n", encoding="utf-8")
+        for setting in (
+            "diff.mnemonicPrefix=true",
+            "diff.noprefix=true",
+            "color.ui=always",
+            "color.diff=always",
+            "diff.external=true",
+            "diff.relative=true",
+            "diff.py.command=true",
+            "diff.py.textconv=true",
+        ):
+            key, value = setting.split("=")
+            _git(repo, "config", key, value)
+            for cwd in (repo, repo / "app"):
+                with self.subTest(setting=setting, cwd=cwd.name):
+                    self.assertEqual(cli.main(["--cwd", str(cwd)]), 1)
+            _git(repo, "config", "--unset", key)
+
+    def test_unreadable_diff_is_an_error_not_clean(self) -> None:
+        diff = self.diff_of({"tests/test_calc.py": TEST}, {"tests/test_calc.py": "@pytest.mark.skip\n" + TEST})
+        diff_file = self.tmp / "input.diff"
+        for text in (diff.replace("a/tests", "tests").replace("b/tests", "tests"), "\x1b[1m" + diff, "not a diff\n"):
+            diff_file.write_text(text, encoding="utf-8")
+            self.assertEqual(cli.main([str(diff_file)]), 2)
+
 
 if __name__ == "__main__":
     unittest.main()
