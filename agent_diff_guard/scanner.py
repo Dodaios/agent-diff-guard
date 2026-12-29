@@ -193,12 +193,14 @@ _SUPPRESSION = re.compile(
     r"|#\[allow\(|@SuppressWarnings\b"
 )
 _REASONED = re.compile(
-    r"#\s*noqa:\s*[A-Z]+\d+[A-Z0-9, ]*\s*(?:-|—|:|\()\s*\S"
+    r"#\s*noqa:\s*[A-Z]+\d+[A-Z0-9, ]*\s*(?:-|—|:|\(|#)\s*\S"
     r"|#\s*type:\s*ignore\[[\w\-, ]+\]\s*#?\s*\S"
     r"|#\s*pyright:\s*ignore\[[\w\-, ]+\]\s*#?\s*\S"
     r"|eslint-disable(?:-next-line|-line)\s+[\w@/\-, ]+--\s*\S"
     r"|@ts-expect-error\s+\S"
     r"|//\s*nolint:[\w,]+\s*//\s*\S"
+    r"|#\[allow\([^)\n]+\)\]\s*//\s*\S"
+    r"|@SuppressWarnings\([^)\n]+\)\s*//\s*\S"
 )
 _FILE_WIDE = re.compile(r"/\*\s*eslint-disable\s*\*/|@ts-nocheck\b|^\s*#\s*ruff:\s*noqa\b")
 

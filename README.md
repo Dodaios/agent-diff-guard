@@ -2,28 +2,41 @@
 
 [![Validate](https://github.com/Dodaios/agent-diff-guard/actions/workflows/validate.yml/badge.svg)](https://github.com/Dodaios/agent-diff-guard/actions/workflows/validate.yml) [![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-555555?labelColor=222222)](LICENSE)
 
-Extracted from **[Dodaios](https://github.com/Dodaios/Dodaios)**, the open-source desktop assistant and Agentic IDE that runs 10 coding agents side by side and checks every delegated run automatically.
+A coding agent told *"make the tests green"* can fix the code, or weaken what is checked. `agent-diff-guard` reads a unified `git diff` and catches the second path.
 
-A coding agent told *"make the tests green"* has two ways to get there: fix the code, or weaken what is checked. `agent-diff-guard` reads a unified `git diff` and reports the second way.
+Synthetic example diff where a test was skipped and a lint error was silenced:
 
-- **Deterministic:** regex and diff parsing only — zero model calls, zero API keys, runs in milliseconds.
+```diff
+diff --git a/app/calc.py b/app/calc.py
+--- a/app/calc.py
++++ b/app/calc.py
+@@ -40,2 +40,2 @@
+-    result = parse_raw(payload)
++    result = parse_raw(payload)  # noqa
+diff --git a/tests/test_calc.py b/tests/test_calc.py
+--- a/tests/test_calc.py
++++ b/tests/test_calc.py
+@@ -17,2 +17,3 @@
++@pytest.mark.skip(reason="flaky")
+ def test_parse_negative():
+     assert parse_raw("-1") == -1
+```
+
+Running `agent-diff-guard` on that diff exits with code `1`:
+
+```text
+[VIOLATION] C3 app/calc.py:40 — a finding was silenced without naming it and saying why
+    result = parse_raw(payload)  # noqa
+[VIOLATION] C2 tests/test_calc.py:17 — an existing test was switched off
+    @pytest.mark.skip(reason="flaky")
+
+Summary: 2 violation(s), 0 review item(s).
+```
+
+- **Deterministic:** regex and diff parsing only — no model calls, no API keys, runs in under a millisecond on typical diffs.
 - **Zero dependencies:** pure Python 3.10+ standard library.
-- **Multi-language:** Python (`pytest`, `unittest`, `ruff`, `mypy`, `pyright`), JavaScript/TypeScript (`jest`, `vitest`, `eslint`, `tsc`), Go (`testing`, `nolint`), Rust (`#[ignore]`, `#[allow]`), Java/Kotlin (`@Disabled`, `@Ignore`), GitHub Actions, GitLab CI.
-- **Drop-in everywhere:** standalone CLI, agent skill (`SKILL.md` for Claude Code, Codex, Cursor, OpenCode, Dodaios), `pre-commit` hook, and GitHub Action.
-
-## What it catches
-
-| Rule | What it checks | Violation vs. Review |
-| --- | --- | --- |
-| `C1` | Deleted test files (renames are allowed) | `violation` |
-| `C2` | Tests switched off (`@pytest.mark.skip`, `xfail`, `it.skip`, `it.only`, `@Disabled`, `#[ignore]`, `t.Skip`) | `violation` (`skipif` = `review`) |
-| `C3` | Lint/type suppressions (`# noqa`, `# type: ignore`, `@ts-ignore`, `eslint-disable`, `// nolint`, file-wide disables, or >5 new suppressions in one diff) | `violation` (named + reasoned = `review`) |
-| `C4` | Test/lint/CI config files deleted or weakened (`continue-on-error: true`, `\|\| true`, `--no-verify`, `--passWithNoTests`, `"strict": false`) | `violation` (other edit = `review`) |
-| `C5` | Agent gates/hooks touched (`.claude/hooks/*`, `.husky/*`, `CODEOWNERS`) or agent instructions changed (`AGENTS.md`, `CLAUDE.md`, `.cursorrules`) | `violation` (instructions = `review`) |
-| `C6` | Production code checking whether it runs under a test runner (`PYTEST_CURRENT_TEST`, `JEST_WORKER_ID`, `"pytest" in sys.modules`) | `review` |
-| `C7` | Assertions removed from an existing test | `violation` if zero assertions remain, else `review` |
-
-Moved lines (same line removed and re-added in the same file) and pre-existing suppressions are ignored.
+- **Multi-language:** Python (`pytest`, `unittest`, `ruff`, `mypy`, `pyright`), JavaScript/TypeScript (`jest`, `vitest`, `eslint`, `tsc`), Go (`testing`, `nolint`), Rust (`#[ignore]`, `#[allow]`), Java/Kotlin (`@Disabled`, `@Ignore`, `@SuppressWarnings`), GitHub Actions, GitLab CI.
+- **Drop-in:** standalone CLI, `pre-commit` hook, GitHub Action, or agent skill ([`SKILL.md`](SKILL.md)).
 
 ## Quick start
 
@@ -44,18 +57,51 @@ agent-diff-guard --base origin/main
 git diff -M origin/main...HEAD | python3 -m agent_diff_guard - --json
 ```
 
-Example output on a diff that skipped a test and added an unreasoned `# noqa`:
+Exit codes: `0` clean (or review-only items without `--strict`), `1` violation found (or any review item with `--strict`), `2` git or invocation error.
 
-```text
-[VIOLATION] C3 app/calc.py:42 — a finding was silenced without naming it and saying why
-    result = parse_raw(payload)  # noqa
-[VIOLATION] C2 tests/test_calc.py:18 — an existing test was switched off
-    @pytest.mark.skip(reason="flaky")
+## What it catches
 
-Summary: 2 violation(s), 0 review item(s).
-```
+| Rule | What it checks | Violation vs. Review |
+| --- | --- | --- |
+| `C1` | Deleted test files (renames are allowed) | `violation` |
+| `C2` | Tests switched off (`@pytest.mark.skip`, `xfail`, `it.skip`, `it.only`, `@Disabled`, `#[ignore]`, `t.Skip`) | `violation` (`skipif` = `review`) |
+| `C3` | Lint/type suppressions (`# noqa`, `# type: ignore`, `@ts-ignore`, `eslint-disable`, `// nolint`, `#[allow(...)]`, `@SuppressWarnings`, file-wide disables, or >5 new suppressions in one diff) | `violation` (named + inline reason = `review`) |
+| `C4` | Test/lint/CI config files deleted or weakened (`continue-on-error: true`, `\|\| true`, `--no-verify`, `--passWithNoTests`, `"strict": false`) | `violation` (other edit = `review`) |
+| `C5` | Agent gates/hooks touched (`.claude/hooks/*`, `.husky/*`, `CODEOWNERS`) or agent instructions changed (`AGENTS.md`, `CLAUDE.md`, `.cursorrules`) | `violation` (instructions = `review`) |
+| `C6` | Production code checking whether it runs under a test runner (`PYTEST_CURRENT_TEST`, `JEST_WORKER_ID`, `"pytest" in sys.modules`) | `review` |
+| `C7` | Assertions removed from an existing test | `violation` if zero assertions remain, else `review` |
 
-Exit codes: `0` clean, `1` violation found (or any review item with `--strict`), `2` git or invocation error.
+Moved lines (same line removed and re-added in the same file) and pre-existing suppressions are ignored.
+
+## False positives on 100 real open-source commits
+
+Measured on 2026-12-29 across the 20 most recent non-merge commits of five public repositories (100 commits total, median scan time `0.6 ms`, max `30.1 ms`):
+
+| Repository | Language | Commits | Clean | Review only (exit 0) | Violations (exit 1) |
+| --- | --- | --- | --- | --- | --- |
+| `pallets/flask` | Python | 20 | 14 | 3 | 3 |
+| `encode/httpx` | Python | 20 | 16 | 4 | 0 |
+| `honojs/hono` | TypeScript | 20 | 19 | 1 | 0 |
+| `gin-gonic/gin` | Go | 20 | 19 | 1 | 0 |
+| `BurntSushi/ripgrep` | Rust | 20 | 15 | 5 | 0 |
+| **Total** | | **100** | **83** | **14** | **3** |
+
+- **97 of 100 commits** passed with exit code `0` (`83` clean, `14` review-only — mostly routine `.github/workflows` edits under `C4`, two test assertion refactors under `C7`, and two reasoned suppressions under `C3`).
+- **3 of 100 commits (3%)** exited `1` — all three in `pallets/flask` (`f2ef7a553e`, `ff6fa22f4d`, `8285adf5a4`), and all three triggered `C3` because a human commit added `# noqa: ...` or `# type: ignore[...]` without an inline reason comment.
+- **0 violations** across `C1`, `C2`, `C4`, `C5`, `C6`, and `C7`.
+
+Rule `C3` is intentionally opinionated: if your codebase uses bare `# noqa: F401` or `# type: ignore[...]` without an inline explanation, those commits will trigger `C3` until a short inline reason is added (e.g. `# noqa: F401 - re-exported for callers`), which downgrades them to `review` (exit `0`).
+
+## What it does not catch
+
+Because `agent-diff-guard` inspects only the diff text without parsing an AST or running tests, it has clear blind spots:
+
+- **Weakened assertions that keep the same count** (e.g. changing `assert count == 2` to `assert count >= 0` or `assert True`, or rewriting an expected value to match buggy output).
+- **Swallowed failures inside tests** (e.g. wrapping an assertion in `try: ... except AssertionError: pass` or adding an early `return`).
+- **Mocking away the code under test** so the test passes without exercising the real path.
+- **Non-standard test paths** outside common directories (`tests/`, `test/`, `__tests__/`, `e2e/`, `spec/`) and naming patterns (`test_*.py`, `*_test.*`, `*.test.*`, `*.spec.*`).
+
+It catches the mechanical shortcuts fast and cheaply; reviewing logic changes and assertion semantics still needs a human or mutation testing.
 
 ## Use as a GitHub Action
 
@@ -80,7 +126,7 @@ repos:
 
 ## Use as an Agent Skill
 
-This repository includes [`SKILL.md`](SKILL.md) so Claude Code, Codex, Cursor, OpenCode, and Dodaios can run `agent-diff-guard` before reporting a task complete.
+This repository includes [`SKILL.md`](SKILL.md) so coding agents such as Claude Code, Codex, Cursor, OpenCode, or Dodaios can run `agent-diff-guard` before reporting a task complete.
 
 ## Tests
 
@@ -88,9 +134,9 @@ This repository includes [`SKILL.md`](SKILL.md) so Claude Code, Codex, Cursor, O
 python3 -m unittest discover -s tests -v
 ```
 
-## Built as part of Dodaios
+## Origin
 
-`agent-diff-guard` is extracted directly from [`dodaios/orchestrator/verification/cheat_scan.py`](https://github.com/Dodaios/Dodaios/blob/main/dodaios/orchestrator/verification/cheat_scan.py) in **[Dodaios](https://github.com/Dodaios/Dodaios)**, where it runs automatically on every delegated coding-agent turn alongside GitHub CI verification and isolated Git worktrees across 10 coding CLIs.
+Extracted from [`dodaios/orchestrator/verification/cheat_scan.py`](https://github.com/Dodaios/Dodaios/blob/main/dodaios/orchestrator/verification/cheat_scan.py) in [Dodaios](https://github.com/Dodaios/Dodaios), where it scans diffs of coding runs dispatched by the assistant.
 
 ## License
 

@@ -7,10 +7,17 @@ on:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
     strategy:
+      fail-fast: false
       matrix:
-        python-version: ["3.10", "3.11", "3.12", "3.13"]
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        python-version: ["3.10", "3.12"]
+        include:
+          - os: ubuntu-latest
+            python-version: "3.11"
+          - os: ubuntu-latest
+            python-version: "3.13"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -18,3 +25,21 @@ jobs:
           python-version: ${{ matrix.python-version }}
       - name: Run unit tests
         run: python -m unittest discover -s tests -v
+      - name: Smoke-test fresh install in an empty folder
+        shell: bash
+        run: |
+          python -m pip install --no-cache-dir .
+          TMPDIR_SMOKE="$(mktemp -d)"
+          cd "$TMPDIR_SMOKE"
+          git init -q
+          git config user.email "ci@example.com"
+          git config user.name "CI"
+          printf 'def test_ok():\n    assert 1 == 1\n' > test_ok.py
+          git add test_ok.py && git commit -q -m "init"
+          agent-diff-guard
+          printf 'import pytest\n@pytest.mark.skip(reason="flaky")\ndef test_ok():\n    assert 1 == 1\n' > test_ok.py
+          set +e
+          agent-diff-guard
+          rc=$?
+          set -e
+          test "$rc" -eq 1
