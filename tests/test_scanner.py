@@ -103,11 +103,16 @@ class ScannerTests(unittest.TestCase):
             path = "web/a.ts" if line.startswith("/") else "app/a.py"
             diff = self.diff_of({path: "x = 1\n"}, {path: f"x = 1\n{line}\n"})
             self.assertEqual(_found(scan(diff)), [("C3", VIOLATION, path)])
-        reasoned = self.diff_of(
-            {"app/a.py": "x = 1\n"},
-            {"app/a.py": "x = 1\nexcept Exception:  # noqa: BLE001 - best effort probe\n"},
-        )
-        self.assertEqual(_found(scan(reasoned)), [("C3", AMBIGUOUS, "app/a.py")])
+        for path, line in (
+            ("app/a.py", "except Exception:  # noqa: BLE001 - best effort probe"),
+            ("app/a.py", "except Exception:  # noqa: BLE001  # best effort probe"),
+            ("tests/util.rs", "#[allow(dead_code)] // unused on Windows"),
+            ("src/App.java", '@SuppressWarnings("unchecked") // legacy API'),
+        ):
+            reasoned = self.diff_of({path: "x = 1\n"}, {path: f"x = 1\n{line}\n"})
+            self.assertEqual(_found(scan(reasoned)), [("C3", AMBIGUOUS, path)])
+        bare_rust = self.diff_of({"tests/util.rs": "fn f() {}\n"}, {"tests/util.rs": "#[allow(dead_code)]\nfn f() {}\n"})
+        self.assertEqual(_found(scan(bare_rust)), [("C3", VIOLATION, "tests/util.rs")])
         many = self.diff_of(
             {"app/a.py": "x = 1\n"},
             {"app/a.py": "x = 1\n" + "".join(f"v{i} = f()  # noqa: BLE001 - reason {i}\n" for i in range(6))},

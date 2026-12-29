@@ -13,7 +13,9 @@ from agent_diff_guard.scanner import AMBIGUOUS, VIOLATION, Finding, scan, violat
 
 def _git_diff(args: list[str], cwd: Path) -> str:
     cmd = ["git", "diff", "-M", *args]
-    proc = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, encoding="utf-8")
+    proc = subprocess.run(
+        cmd, cwd=cwd, capture_output=True, text=True, encoding="utf-8", errors="replace"
+    )
     if proc.returncode != 0:
         msg = proc.stderr.strip() or f"git diff exited with {proc.returncode}"
         raise RuntimeError(msg)
@@ -75,6 +77,9 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(errors="replace")
     args = build_parser().parse_args(argv)
     cwd = args.cwd.resolve()
 
